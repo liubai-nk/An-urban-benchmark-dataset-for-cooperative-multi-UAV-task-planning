@@ -1,5 +1,7 @@
 # Direct versions used for validation with Python 3.12
 numpy==1.26.4
+numba==0.60.0
+llvmlite==0.43.0
 scipy==1.13.1
 pandas==2.2.2
 threadpoolctl==3.5.0

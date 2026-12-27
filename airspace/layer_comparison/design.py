@@ -2,19 +2,21 @@
 Run from the project root. No task positions, previous routes or solver outputs are read.
 """
 
+import argparse
+import hashlib
+import json
 from pathlib import Path
-import sys, json, hashlib, argparse, math
+
 import numpy as np
 import pandas as pd
 import shapely
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
 
-ROOT = Path.cwd()
-sys.path.insert(0, str(ROOT / "src"))
-from uav_city_data.baselines.shortest_paths import _build_obstacles, _build_low_layer_graph
+from uav_city_data.baselines.shortest_paths import _build_low_layer_graph, _build_obstacles
 
 HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
 CITIES = ["Manhattan", "Barcelona", "Paris", "Japan", "Singapore", "Shenzhen", "San_Francisco"]
 NAMES = ["Manhattan", "Eixample", "Paris", "Shibuya", "Singapore", "Shenzhen", "San Francisco"]
 SEED = 20261224
@@ -77,7 +79,7 @@ def draw_samples(dest):
     rows = []
     metadata = []
     for k, c in enumerate(CITIES):
-        x, b, digest = load(c)
+        x, b, _ = load(c)
         diag = np.linalg.norm(b[1] - b[0])
         scan = obs(x, b, 20, 20, corridor=True)
         clear = obs(x, b, 0, 70)

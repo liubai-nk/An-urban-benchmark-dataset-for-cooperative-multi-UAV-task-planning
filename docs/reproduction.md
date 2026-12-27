@@ -71,7 +71,7 @@ python scripts/analyze.py
 
 ### Experiments by figure
 
-The scripts reproduce the calculations and export figure data to `output/analysis/`. The final page layouts were assembled separately.
+The scripts export figure data to `output/analysis/` using the measurements in the selected dataset release. The final page layouts were assembled separately.
 
 | Figure or table | Experiment and output |
 |---|---|
@@ -125,10 +125,12 @@ To evaluate another algorithm, use the [solution evaluator](../src/uav_city_data
 
 ### Airspace experiments
 
-With all seven environments staged, install a C++17 compiler accessible as `c++` or set `CXX` to the compiler executable. Run on a Unix-like system with Bash.
+Use the Python environment from the [quick start](../README.md#quick-start). The `validation` extra includes Numba, SciPy and the other dependencies for the airspace experiments. After staging all seven study areas, run
 
 ```bash
 bash scripts/run_airspace.sh
 ```
 
-The [sampling and layer experiment](../airspace/layer_comparison/) computes the unbuffered height profile for Fig. 6a and minimizes time, energy and risk separately for Fig. 6b. The [weighted planner comparison](../airspace/planner_comparison/) evaluates seven preferences for each of 280 directed legs. Both methods run five times. The scripts verify the paths and summarize the paired results. Outputs are in each experiment's `results/` folder. Working graphs and intermediate files are under `output/airspace/`. Timing depends on hardware and system load. The original timings are stored in the matching dataset archives.
+The driver samples 140 endpoint pairs, evaluates each direction at both flight layers and compares the two planners on those same legs. It writes the occupancy profile and fixed-layer costs to `airspace/layer_comparison/results/` and the planner comparisons to `airspace/planner_comparison/results/`.
+
+See the [experiment protocol](../airspace/README.md) for the sampling ranges, weight vectors, timing procedure and output columns. To analyze the original measurements from a specific dataset release, use `python scripts/validate_maps.py`. This reads the extracted archives independently of any local runs.

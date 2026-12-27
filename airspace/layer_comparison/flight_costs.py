@@ -1,7 +1,9 @@
 """Cost of directed edges on the two flight layers."""
 
 from dataclasses import replace
+
 import numpy as np
+
 from uav_city_data.core.muta_core import _segment_metrics_with_fixed_layer
 from uav_city_data.core.problem_muta import Uav
 

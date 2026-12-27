@@ -20,7 +20,6 @@ jobs:
       - run: python examples/solve_mission.py
       - run: python -m unittest discover -s tests
       - run: bash -n scripts/run_baselines.sh && bash -n scripts/run_airspace.sh
-      - run: c++ -std=c++17 -fsyntax-only airspace/layer_comparison/search.cpp airspace/planner_comparison/solver.cpp
 
   editor:
     runs-on: ubuntu-latest

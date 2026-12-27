@@ -1,26 +1,23 @@
 """Static 18-neighbour voxel graphs and annotated corridor graphs. Run from the project root."""
 
+import argparse
+import json
+import time
 from pathlib import Path
-import sys, os, hashlib, json, time, argparse
+
 import numpy as np
 import pandas as pd
 import shapely as sh
-from scipy.spatial import cKDTree
 from scipy.ndimage import distance_transform_edt
+from scipy.spatial import cKDTree
+
+from ..layer_comparison.design import CITIES, HERE, load, obs, sha
+from ..layer_comparison.network import HEIGHTS, geometry
 
 BASE = Path(__file__).resolve().parent
-STUDY = BASE.parent / "layer_comparison"
-sys.path.insert(0, str(STUDY))
-SRC = STUDY / "results"
-from design import CITIES, NAMES, load, obs, sha
-from network import geometry, UAV, HEIGHTS
-from uav_city_data.core.muta_core import prepare_city_map
-from uav_city_data.baselines.shortest_paths import _build_obstacles
-
+SRC = HERE / "results"
 Z = HEIGHTS.astype(int)
 RES = 10.0
-MARGIN = 2.0
-BUFFER = 1.0
 WEIGHTS = np.array(
     [
         [1, 0, 0],
@@ -52,7 +49,6 @@ def build(k, dest):
     t = time.perf_counter()
     city = CITIES[k]
     raw, b, digest = load(city)
-    env = prepare_city_map(raw)
     meta = json.loads((SRC / "sampling.json").read_bytes())
     rows = rows_for(city)
     # Preserve each exact endpoint as a query-only off-grid connector for open space.

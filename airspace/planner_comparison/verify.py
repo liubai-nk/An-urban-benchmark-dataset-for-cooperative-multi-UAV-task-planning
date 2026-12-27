@@ -2,10 +2,26 @@
 This pass is deliberately outside the planner timers.
 """
 
-from benchmark import *
+import argparse
+import gzip
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import shapely as sh
+from scipy.interpolate import BSpline
+
 from uav_city_data.baselines.shortest_paths import _path_curvatures
 from uav_city_data.core.muta_core import _horizontal_flight_times
 from uav_city_data.core.muta_core import _segment_metrics_with_fixed_layer as fixed_leg
+
+from ..layer_comparison.design import CITIES, obs
+from ..layer_comparison.flight_costs import UAV
+from .benchmark import FIELDS, KEY, METHODS
+from .engine import City
+from .prepare import WEIGHTS, scale
+from .refine import certified, horizontal_check, interpolate
 
 
 def resample(xyz, env):
@@ -281,12 +297,9 @@ if __name__ == "__main__":
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--cities", nargs="*", type=int, default=list(range(7)))
     a = p.parse_args()
-    lib = bind(a.cache / "solver.so")
     for k in a.cities:
-        city = City(lib, k, a.cache)
-        try:
-            verified = verify_city(city, a.out)
-        finally:
-            city.close()
+        city = City(k, a.cache)
+        verified = verify_city(city, a.out)
+        del city
         print(CITIES[k], len(verified), verified.abs_J_error.max(), flush=True)
         verified.to_csv(a.out / (CITIES[k] + ".audit.csv"), index=False)

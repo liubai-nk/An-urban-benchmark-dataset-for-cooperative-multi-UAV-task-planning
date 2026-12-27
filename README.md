@@ -48,7 +48,8 @@ The check regenerates the mission, links all 454 reference plans to their source
 | Run NSGA-II, MOEA/D-ACO or MPMO-ACS on one mission | [Manhattan example](docs/reproduction.md#test-one-instance) |
 | Recompute the figure data and Table 5 from 420 archived runs | [Reproduction commands](docs/reproduction.md#reproduce-the-published-results) |
 | Compare another solver with the reference fronts | [Solver interface](src/uav_city_data/baselines/types.py) and [metrics](src/uav_city_data/baselines/metrics.py) |
-| Rerun the routing and baseline experiments | [Experiment settings](docs/reproduction.md#run-new-experiments) |
+| Compare flight layers and planners on the 280 directed legs in Fig. 6 | [Airspace experiments](airspace/) |
+| Run the three task-allocation baselines | [Baseline settings](docs/reproduction.md#baselines) |
 | Draw corridors or create a new mission | [Study-area workflow](docs/study-areas.md) and [editor](apps/osm_corridor_studio/README.md) |
 
 ## Study areas
@@ -65,7 +66,7 @@ The check regenerates the mission, links all 454 reference plans to their source
 
 ## Development
 
-Run `uav-city --help` to list the commands and `uav-city baseline --help` to inspect the solver options. The [Python package](src/uav_city_data/) contains the evaluator, solvers and data processing code. The [airspace experiments](airspace/) require a C++17 compiler. The [editor](apps/osm_corridor_studio/README.md#run-locally) runs independently with Node.js and npm.
+Run `uav-city --help` to list the commands and `uav-city baseline --help` to inspect the solver options. The [Python package](src/uav_city_data/) contains the evaluator, solvers and data processing code. The [airspace experiments](airspace/) use Numba for graph search and flight-cost evaluation. The installation command above includes these dependencies. The [editor](apps/osm_corridor_studio/README.md#run-locally) runs independently with Node.js and npm.
 
 ```bash
 python -m unittest discover -s tests

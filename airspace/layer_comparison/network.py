@@ -1,17 +1,19 @@
-"""Build the three discrete graphs for new random endpoints. No mission coordinates used."""
+"""Build the fixed-altitude graphs for the sampled endpoint pairs."""
 
-from design import HERE, ROOT, NAMES, CITIES, sha, load, obs
+import argparse
+import time
 from pathlib import Path
-import sys, json, time, argparse
+
 import numpy as np
 import pandas as pd
 from scipy.spatial import cKDTree
 from shapely.strtree import STRtree
+
 from uav_city_data.baselines.shortest_paths import _build_low_layer_graph, _Obstacles
 from uav_city_data.core.muta_core import prepare_city_map
 
-# Reuse only the per-edge flight-cost adapter, with independent route checks in verify.py.
-from flight_costs import metrics, UAV
+from .design import CITIES, HERE, load, obs, sha
+from .flight_costs import metrics
 
 HEIGHTS = np.arange(20.0, 71.0, 10.0)
 RISK = 1 - 0.6 * (HEIGHTS - 20) / 50
@@ -70,23 +72,18 @@ def build(k, src, cache):
     print(city, len(rows), "pairs", flush=True)
     xy, i, j, corridor, term = geometry(raw, bounds, rows)
     assert obs(raw, bounds, 0.0, 70.0).free_points(xy[term]).all()
-    allow = np.zeros(len(i), np.uint8)
-    up = np.zeros(len(xy), np.uint8)
-    for zi, h in enumerate(HEIGHTS):
-        a = obs(raw, bounds, h, h)
-        for start in range(0, len(i), 32000):
-            sl = slice(start, start + 32000)
-            allow[sl] |= a.free_segments(xy[i[sl]], xy[j[sl]]).astype(np.uint8) << zi
-        if zi < 5:
-            up |= obs(raw, bounds, h, h + 10.0).free_points(xy).astype(np.uint8) << zi
-    # Only marked 20 m corridors get zero expansion. A 20 m grid-only edge
-    # stays subject to the same clearance as every other open-space edge.
+    # Only corridor centerlines are eligible at 20 m. At 70 m, test every
+    # link against the open-air clearance, including links above corridors.
     low = obs(raw, bounds, 20.0, 20.0, corridor=True)
     eligible = low.free_segments(xy[i[corridor]], xy[j[corridor]])
     assert eligible.all(), (city, int((~eligible).sum()))
-    allow[corridor] |= eligible.astype(np.uint8)
-    active = allow != 0
-    i, j, allow, corridor = (a[active] for a in [i, j, allow, corridor])
+    high = obs(raw, bounds, 70.0, 70.0)
+    upper = np.empty(len(i), dtype=bool)
+    for start in range(0, len(i), 32000):
+        sl = slice(start, start + 32000)
+        upper[sl] = high.free_segments(xy[i[sl]], xy[j[sl]])
+    active = corridor | upper
+    i, j = i[active], j[active]
     costs = metrics(xy, i, j, prepare_city_map(raw))
     assert np.isfinite(costs).all() and (costs >= 0.0).all()
     np.savez(
@@ -94,9 +91,8 @@ def build(k, src, cache):
         xy=xy,
         i=i,
         j=j,
-        allow=allow,
-        corridor=corridor,
-        up=up,
+        lower=corridor[active],
+        upper=upper[active],
         term=term,
         paths=rows.pair.to_numpy(str),
         costs=costs,

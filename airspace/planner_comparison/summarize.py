@@ -1,8 +1,16 @@
 """Combine all seven strata, after timed runs and independent verification."""
 
-from pathlib import Path
+import argparse
+import json
 import shutil
-from benchmark import *
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from ..layer_comparison.design import CITIES, NAMES
+from .benchmark import FIELDS, KEY, METHODS
+from .prepare import BASE, SRC
 
 LABELS = [
     "Flight time",

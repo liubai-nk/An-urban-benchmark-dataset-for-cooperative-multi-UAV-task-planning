@@ -1,8 +1,28 @@
 """Serial paired planner timings. Run after prepare.py. Unsuccessful queries are retained."""
 
-import gzip, platform, gc
+import argparse
+import gc
+import gzip
+import hashlib
+import json
+import platform
+import time
+from pathlib import Path
+
+import numba
+import numpy as np
+import pandas as pd
+import scipy
+import shapely as sh
 from threadpoolctl import threadpool_limits
-from refine import *
+
+from ..layer_comparison.design import CITIES, NAMES
+from .costs import evaluate, smooth_loss
+from .curvature import check_spans
+from .engine import City
+from .prepare import WEIGHTS, scale
+from .refine import plan
+from .routing import astar, bidirectional
 
 METHODS = ("low", "high", "free3d")
 FIELDS = ("time_s", "energy_J", "risk", "up_m", "down_m", "horizontal_s", "distance_xy_m")
@@ -116,6 +136,10 @@ def run_city(city, k, dest, reps):
                 )
     for n in (0, 2, 139, 278):
         query(city, *jobs[n][1:4], n % 2 == 0)
+    # Warm both planners before measuring and guard against mid-run specializations.
+    kernels = (astar, bidirectional, evaluate, smooth_loss, check_spans)
+    snapshot = [len(fn.signatures) for fn in kernels]
+    assert all(snapshot), "Incomplete warm-up"
     gc.collect()
     checks = {}
     output = []
@@ -151,6 +175,7 @@ def run_city(city, k, dest, reps):
                 and free_ns >= row["free3d_total_ns"]
             )
             timing.append(row)
+        assert snapshot == [len(fn.signatures) for fn in kernels]
         if rep == 0:
             fp.close()
             table = pd.DataFrame(output).sort_values(KEY)
@@ -173,8 +198,6 @@ if __name__ == "__main__":
     p.add_argument("--reps", type=int, default=5)
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    lib = compile_lib(a.cache)
-    import scipy
 
     metadata = dict(
         screening=dict(
@@ -193,17 +216,16 @@ if __name__ == "__main__":
         pandas=pd.__version__,
         clock=str(time.get_clock_info("perf_counter")),
         repeats=a.reps,
-        eps=HEURISTIC_WEIGHT,
+        numba=numba.__version__,
+        threads=numba.get_num_threads(),
         weights=WEIGHTS.tolist(),
         assembly_s={},
     )
     with threadpool_limits(limits=1):
         for k, city_name in enumerate(CITIES):
             t = time.perf_counter()
-            city = City(lib, k, a.cache)
+            city = City(k, a.cache)
             metadata["assembly_s"][city_name] = time.perf_counter() - t
             (a.out / "protocol.json").write_text(json.dumps(metadata, indent=2) + "\n")
-            try:
-                run_city(city, k, a.out, a.reps)
-            finally:
-                city.close()
+            run_city(city, k, a.out, a.reps)
+            del city

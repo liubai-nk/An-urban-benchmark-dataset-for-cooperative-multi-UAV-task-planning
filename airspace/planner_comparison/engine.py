@@ -1,111 +1,42 @@
-"""Python bindings and query-independent data for the two solvers."""
+"""Shared Python implementation for planning and for path validation."""
 
-from prepare import *
+import numpy as np
+import shapely as sh
+
 from uav_city_data.baselines.shortest_paths import _boundary_building
-import ctypes as ct
-import subprocess
+from uav_city_data.core.muta_core import prepare_city_map
 
-# Standard A* in both layers. Objective weights are specified separately in prepare.py.
-HEURISTIC_WEIGHT = 1.0
-P, I, F = ct.c_void_p, ct.c_int, ct.c_double
-
-
-def ptr(a):
-    assert a.flags.c_contiguous and a.dtype in (np.int32, np.float64)
-    return ct.c_void_p(a.ctypes.data)
-
-
-def bind(filename):
-    lib = ct.CDLL(str(filename))
-    for name, args, result in [
-        ("setup", [P, P, P], P),
-        ("drop_env", [P], None),
-        ("graph", [P, I, P, I, P, I, P, I, P], P),
-        ("drop", [P], None),
-        ("solve", [P, I, I, P, F, I, P, P, P], I),
-        ("evaluate", [P, I, P, P], None),
-        ("certified", [I, P], I),
-        ("smooth_loss", [P, I, P, P, P, P, P], F),
-    ]:
-        fn = getattr(lib, name)
-        fn.argtypes = args
-        fn.restype = result
-    return lib
-
-
-def compile_lib(cache):
-    so = cache / "solver.so"
-    subprocess.run(
-        [
-            os.getenv("CXX", "c++"),
-            "-O3",
-            "-std=c++17",
-            "-fPIC",
-            "-shared",
-            str(BASE / "solver.cpp"),
-            "-o",
-            str(so),
-        ],
-        check=True,
-    )
-    return bind(so)
-
-
-def describe(grid):
-    if grid is None:
-        return [0.0] * 6, np.zeros(1)
-    return [*grid.values.shape, *grid.origin, *grid.spacing], np.ascontiguousarray(
-        grid.values, dtype=float
-    )
+from ..layer_comparison.design import CITIES, load, obs, sha
+from .costs import environment, evaluate
+from .prepare import SRC, rows_for
+from .routing import assemble, astar, bidirectional
 
 
 class City:
-    def __init__(self, lib, k, cache):
-        self.lib = lib
+    def __init__(self, k, cache):
         self.k = k
         raw, self.b, digest = load(CITIES[k])
         self.raw = raw
         self.env = prepare_city_map(raw)
+        self.e = environment(self.env)
         self.rows = rows_for(CITIES[k])
         with np.load(cache / (CITIES[k] + ".npz")) as file:
             m = dict(file)
-        self.meta = json.loads(str(m["summary"]))
         assert m["env_sha256"] == digest and m["pair_sha256"] == sha(SRC / "pairs.csv")
-        self.eps = HEURISTIC_WEIGHT
-        r, self.risk = describe(self.env.risk)
-        g, self.terrain = describe(self.env.terrain)
-        self.params = np.array(
-            [*r, *g, *self.env.wind, self.env.integration_step, float(self.risk.min())], float
-        )
-        self.e = lib.setup(ptr(self.params), ptr(self.risk), ptr(self.terrain))
         self.low_t = m["low_term"]
         self.term = m["term_xy"]
         self.vox = m["coords"]
         self.active = m["active"]
         self.field = m["field"]
         self.dims = np.array([*self.field.shape[1:], *self.vox[0, :2]], float)
-        self.cx = m["conn"]
         self.low_xy = m["low_xy"]
         self.low_edges = m["low_edges"]
         xyz = np.column_stack([self.low_xy, np.full(len(self.low_xy), 20.0)])
-        self.low = lib.graph(
-            self.e, len(xyz), ptr(xyz), len(self.low_edges), ptr(self.low_edges), 0, None, 0, None
-        )
-        self.open = lib.graph(
-            self.e,
-            len(self.vox),
-            ptr(self.vox),
-            len(m["edges"]),
-            ptr(m["edges"]),
-            len(self.term),
-            ptr(self.term),
-            len(self.cx),
-            ptr(self.cx),
-        )
-        self.out = np.empty((100000, 3))
-        self.tmp = np.empty(7)
-        self.exp = np.empty(2, np.int32)
-        self.cost = np.empty(1)
+        self.low = assemble(self.e, xyz, len(xyz), self.low_edges)
+        conn = m["conn"].copy()
+        conn[:, 0] += len(self.vox)
+        points = np.vstack([self.vox, np.column_stack([self.term, np.zeros(len(self.term))])])
+        self.open = assemble(self.e, points, len(self.vox), np.vstack([m["edges"], conn]))
         # Keep feature-specific vertical intervals aligned even for repaired geometries.
         self.corridor_obstacles = obs(raw, self.b, 20.0, 20.0, corridor=True)
         polygons = []
@@ -128,34 +59,36 @@ class City:
         self.bottom = np.array(bottom)
         self.top = np.array(top)
         sh.prepare(self.tree.geometries)
-        self.cols = {}
-
-    def close(self):
-        self.lib.drop(self.low)
-        self.lib.drop(self.open)
-        self.lib.drop_env(self.e)
 
     def search(self, u, v, w, method):
-        low = method == "low"
-        self.exp.fill(0)
-        m = self.lib.solve(
-            self.low if low else self.open,
-            int(self.low_t[u]) if low else u,
-            int(self.low_t[v]) if low else v,
-            ptr(w),
-            0.0 if method == "free3d" else self.eps,
-            len(self.out),
-            ptr(self.out),
-            ptr(self.cost),
-            ptr(self.exp),
-        )
-        if m < 0:
-            raise RuntimeError("path exceeded output buffer")
-        return self.out[:m].copy(), self.cost[0], list(map(int, self.exp))
+        if method == "low":
+            graph = self.low
+            ids, cost, counts = astar(
+                graph, int(self.low_t[u]), int(self.low_t[v]), w, self.e, True
+            )
+        else:
+            graph = self.open
+            a, b = u + graph.base, v + graph.base
+            if method == "free3d":
+                ids, cost, counts = bidirectional(graph, a, b, w)
+            elif method == "high":
+                ids, cost, counts = astar(graph, a, b, w, self.e, False)
+            else:
+                raise ValueError(method)
+        if not len(ids):
+            return np.empty((0, 3)), cost, counts.tolist()
+        route = np.empty((len(ids) + 2, 3))
+        route[1:-1] = graph.xyz[ids]
+        route[0] = route[1]
+        route[-1] = route[-2]
+        route[0, 2] = route[-1, 2] = 0.0
+        if method != "low":
+            route[1, 2] = route[2, 2]
+            route[-2, 2] = route[-3, 2]
+        return route, cost, counts.tolist()
 
     def eval(self, pts):
-        self.lib.evaluate(self.e, len(pts), ptr(pts), ptr(self.tmp))
-        return self.tmp.copy()
+        return evaluate(self.e, pts)
 
     def free(self, p, *, corridor=False):
         if corridor:

@@ -1,10 +1,16 @@
 """Quadratic rational B-spline initialization, optimization and feasibility checks."""
 
-from engine import *
+import time
 from functools import lru_cache
+
+import numpy as np
 from scipy.interpolate import BSpline
 from scipy.optimize import minimize
+
 from uav_city_data.baselines.shortest_paths import _path_curvatures, _turn_angles_ok
+
+from .costs import smooth_loss
+from .curvature import check_spans
 
 
 @lru_cache(maxsize=64)
@@ -66,7 +72,7 @@ def span_basis(n):
 def certified(city, ctrl):
     w = np.exp(ctrl[:, 3] / 24.0)
     H = span_basis(len(ctrl)) @ np.column_stack([ctrl[:, :2] * w[:, None], w])
-    return bool(city.lib.certified(len(ctrl) - 2, ptr(H)))
+    return bool(check_spans(H))
 
 
 def interpolate(ctrl, high):
@@ -104,9 +110,7 @@ def attempt(city, raw, w, high, n):
     def loss(x):
         ctrl[1:-1] = x.reshape(-1, 4)
         y, denom, W = project(B, ctrl)
-        f = city.lib.smooth_loss(
-            city.e, len(y), ptr(y), ptr(w), ptr(city.dims), ptr(city.field), ptr(grad)
-        )
+        f = smooth_loss(city.e, y, w, city.dims, city.field, grad)
         g = grad / denom
         accum = B.T @ np.column_stack([g, -np.einsum("ij,ij->i", g, y)])
         accum[:, 3] = (accum[:, 3] + np.einsum("ij,ij->i", accum[:, :3], ctrl[:, :3])) / 24.0
