@@ -14,7 +14,7 @@ from uav_city_data.core.muta_core import (
     prepare_city_map,
 )
 
-from uav_city_data.validation.dataset import study_recipe
+from uav_city_data.validation.dataset import add_dataset_argument, study_recipe
 
 
 def check(folder, full):
@@ -60,18 +60,18 @@ def check(folder, full):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folder", type=Path, help="One extracted study area or the dataset root")
+    add_dataset_argument(parser, allow_area=True)
     parser.add_argument(
         "--all", action="store_true", help="Replay every plan instead of the first per area"
     )
     args = parser.parse_args()
     folders = (
-        [args.folder]
-        if (args.folder / "metadata/generation_parameters.json").is_file()
-        else sorted(path.parent for path in args.folder.glob("*/metadata") if path.is_dir())
+        [args.dataset]
+        if (args.dataset / "metadata/generation_parameters.json").is_file()
+        else sorted(path.parent for path in args.dataset.glob("*/metadata") if path.is_dir())
     )
     if not folders:
-        parser.error("No extracted study areas found")
+        parser.error(f"No study areas found in {args.dataset}. Extract a study-area ZIP first.")
     for folder in folders:
         try:
             check(folder, args.all)

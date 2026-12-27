@@ -1,14 +1,23 @@
 """Version and extraction errors should be actionable before a long run."""
 
+from argparse import ArgumentParser
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
-from uav_city_data.validation.dataset import check_collection, study_recipe
+from uav_city_data.validation.dataset import add_dataset_argument, check_collection, study_recipe
 
 
 class DatasetTests(unittest.TestCase):
+    def test_default_and_custom_dataset_paths(self):
+        for allow_area in (False, True):
+            parser = ArgumentParser()
+            add_dataset_argument(parser, allow_area=allow_area)
+            self.assertEqual(parser.parse_args([]).dataset, Path("data"))
+            custom = Path("datasets") / "benchmark"
+            self.assertEqual(parser.parse_args([str(custom)]).dataset, custom)
+
     def test_wrong_root(self):
         with tempfile.TemporaryDirectory() as root:
             with self.assertRaisesRegex(ValueError, "study_areas.csv"):

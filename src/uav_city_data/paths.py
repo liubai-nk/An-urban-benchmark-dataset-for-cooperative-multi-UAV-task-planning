@@ -1,4 +1,4 @@
-"""Resolve working data and historical provenance paths after reorganization."""
+"""Locate project inputs and resolve source paths recorded in metadata."""
 
 import os
 from pathlib import Path
@@ -36,7 +36,7 @@ def resolve_recorded(path, report_path=None) -> Path:
 
 
 def city_raw_file(city: str, pattern: str, processed_directory=None) -> Path:
-    """Locate a city source in the organized layout or a legacy adjacent directory."""
+    """Look for a city input in data/raw or alongside the processed files."""
     directories = [RAW / city]
     if processed_directory is not None:
         directory = Path(processed_directory)

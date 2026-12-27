@@ -6,24 +6,27 @@ Run all commands from the repository root with the Python environment activated.
 
 ## Where to put the Figshare files
 
-Use the **2–10 minute, seed 100** release with 2,824 reference plans. Create a folder named `Figshare2` beside the cloned repository. Download the [Figshare collection](https://doi.org/10.6084/m9.figshare.35289340) files `study_areas.csv`, `source_records.csv`, `README.md` and eight ZIP files there. Check that the README describes **2–10 minutes**. The v1 archives use 2–30 minutes. Each ZIP already contains its top-level folder. Extract each once, without adding another folder with the same name. The following commands assume a fresh download and a Bash shell in the repository root.
+The scripts read from `data/` in the repository root by default. Select the [Figshare release](https://doi.org/10.6084/m9.figshare.35289340) with **2–10 minute tasks**, generation seed **100** and **2,824 reference plans**.
+
+1. Save the dataset's `README.md`, `study_areas.csv` and `source_records.csv` in `data/`. The repository README stays at the project root.
+2. Save the seven study-area ZIPs and `Cross_city_validation.zip` in the same directory. If you downloaded a single bundle, unpack its contents first so the individual ZIPs sit directly under `data/`.
+3. Extract each archive once. Each already contains its own top-level directory.
 
 ```bash
-DATASET=../Figshare2
-for archive in "$DATASET"/*.zip; do
-  python -m zipfile -e "$archive" "$DATASET"
+for archive in data/*.zip; do
+  python -m zipfile -e "$archive" data/
 done
 ```
 
-After extraction the working directory and its sibling should look like this. The ZIP files are omitted from the tree.
+After extraction the repository should have this layout. The ZIP files are omitted for clarity.
 
 ```text
-workspace/
-├── GitHub/                     # cloned repository, run commands here
-│   ├── pyproject.toml
-│   ├── scripts/
-│   └── src/
-└── Figshare2/
+.
+├── README.md
+├── pyproject.toml
+├── scripts/
+├── src/
+└── data/
     ├── README.md
     ├── study_areas.csv
     ├── source_records.csv
@@ -41,16 +44,16 @@ workspace/
     └── Cross_city_validation/
 ```
 
-You can set `DATASET` to any absolute path containing the same folders. Set it again when opening a new shell. Reading the archived results requires no copy into the repository.
+If you keep the dataset elsewhere, pass the directory containing `study_areas.csv` as the first argument to the Python scripts, for example `python scripts/analyze.py /path/to/dataset`. The directory name is arbitrary. Keep the paths inside each archive intact.
 
 ### Test one instance
 
 Only `New_York_Manhattan.zip` is needed for this example. The first command regenerates the mission, checks the source run for each reference plan and evaluates the first plan. The second runs a small search.
 
 ```bash
-python scripts/check_plans.py "$DATASET/New_York_Manhattan"
+python scripts/check_plans.py data/New_York_Manhattan
 uav-city baseline --algorithm nsga2 --seed 0 --max-evaluations 100 \
-  --instance "$DATASET/New_York_Manhattan/data/processed/muta/benchmark/B01_Manhattan_m20_n4_l2.json" \
+  --instance data/New_York_Manhattan/data/processed/muta/benchmark/B01_Manhattan_m20_n4_l2.json \
   --output output/manhattan.json
 ```
 
@@ -61,9 +64,9 @@ The common starting point and task coordinates use metres in a local system. Res
 For the complete analysis, extract all seven study-area ZIP files and `Cross_city_validation.zip`. These checks use the stored runs. They do not launch new optimization searches.
 
 ```bash
-python scripts/check_plans.py "$DATASET" --all
-python scripts/validate_maps.py "$DATASET"
-python scripts/analyze.py "$DATASET"
+python scripts/check_plans.py --all
+python scripts/validate_maps.py
+python scripts/analyze.py
 ```
 
 ### Experiments by figure
@@ -90,7 +93,7 @@ The scripts check Fig. 7 and Table 5 against the distributed CSV files. The roun
 The Figshare reports suffice to analyze the accepted matches in Fig. 5. To repeat the original matching and recover the rejected outlines in Fig. 2, obtain the corresponding editions from the providers listed in `source_records.csv`. Pass one or more sources in the same invocation. Replace the example paths below with the local file or directory names. The script restores the pre-supplementation heights in memory and verifies the accepted IDs, heights and overlap scores against the distributed reports.
 
 ```bash
-python scripts/check_matches.py "$DATASET" \
+python scripts/check_matches.py \
   --paris /path/to/BD_TOPO.gpkg \
   --japan /path/to/udx/bldg \
   --shenzhen /path/to/CMAB_shapefiles \
@@ -99,10 +102,10 @@ python scripts/check_matches.py "$DATASET" \
 
 ## Run new experiments
 
-Stage the required map and mission files from the extracted archives. This step copies inputs into `data/` and leaves the downloaded records unchanged. It refuses to replace different inputs. Run the tests after staging the data so the San Francisco tests can use B07.
+Run `prepare_data.py` before launching a new search or routing experiment. It copies OSM extracts to `data/raw/` and maps and missions to `data/processed/`. The script leaves the downloaded study-area folders unchanged and refuses to overwrite conflicting inputs. You can skip this step when analyzing the archived runs. Run the tests after staging the data so the San Francisco tests can use B07.
 
 ```bash
-python scripts/prepare_data.py "$DATASET"
+python scripts/prepare_data.py
 python -m unittest discover -s tests
 ```
 

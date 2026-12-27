@@ -5,12 +5,12 @@ import csv
 from pathlib import Path
 import shutil
 
-from uav_city_data.validation.dataset import study_recipe
+from uav_city_data.validation.dataset import add_dataset_argument, study_recipe
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("dataset", type=Path, help="Folder containing the extracted study areas")
+    add_dataset_argument(parser)
     args = parser.parse_args()
     sources = {}
     for meta in sorted(args.dataset.glob("*/metadata/study_area.csv")):
@@ -35,7 +35,7 @@ def main():
         (osm,) = (data / "osm").glob("*.osm")
         sources[Path("data/raw") / label / osm.name] = osm
     if not sources:
-        parser.error("Extract the study-area ZIP files under the supplied directory first.")
+        parser.error(f"No study areas found in {args.dataset}. Extract a study-area ZIP first.")
     for dest, source in sources.items():
         if dest.exists() and dest.read_bytes() != source.read_bytes():
             raise FileExistsError(f"Refusing to replace different data at {dest}")

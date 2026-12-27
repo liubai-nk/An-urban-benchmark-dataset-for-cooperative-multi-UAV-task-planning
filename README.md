@@ -6,17 +6,13 @@ Assign tasks to teams of unmanned aerial vehicles, schedule tasks with dependenc
 
 The lower layer follows annotated corridors at 20 m above ground. The upper layer allows grid-based routing at 70 m. The three baseline solvers share the same flight model and evaluation rules.
 
-> **Dataset compatibility**
->
-> The reproduction scripts use the 2–10 minute missions generated with seed 100 and 2,824 reference plans. Figshare v1 contains the earlier 2–30 minute missions. Check the dataset README before downloading. The example below runs without Figshare.
-
 ## Quick start
 
-Use Python 3.12 and Bash. Run the commands from the repository root after cloning.
+Use Python 3.12 and Bash. This example runs without downloading the dataset.
 
 ```bash
-git clone https://github.com/liubai-nk/An-urban-benchmark-dataset-for-cooperative-multi-UAV-task-planning.git GitHub
-cd GitHub
+git clone https://github.com/liubai-nk/An-urban-benchmark-dataset-for-cooperative-multi-UAV-task-planning.git urban-uav-benchmark
+cd urban-uav-benchmark
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -c constraints.txt -e '.[baselines,plots,validation,geo]'
@@ -36,14 +32,16 @@ Both plans finish the last task at the same time. The second reduces modeled gro
 
 ## Run the benchmark
 
-Place the extracted study-area folders and the two collection CSV files in `Figshare2/` alongside the cloned repository. See the [directory layout and extraction commands](docs/reproduction.md#where-to-put-the-figshare-files). For a first check, only the matching Manhattan archive is required.
+Use the [Figshare dataset](https://doi.org/10.6084/m9.figshare.35289340) with **2–10 minute tasks**, generation seed **100** and **2,824 reference plans**. Check these details in the dataset README when selecting a release.
+
+To try one study area, download `New_York_Manhattan.zip` into the repository's [data/](data/) directory. Run these commands from the repository root.
 
 ```bash
-DATASET=../Figshare2
-python scripts/check_plans.py "$DATASET/New_York_Manhattan"
+python -m zipfile -e data/New_York_Manhattan.zip data/
+python scripts/check_plans.py data/New_York_Manhattan
 ```
 
-This command regenerates the mission, links all 454 reference plans to their source runs and evaluates one plan. Use `--all` to evaluate every plan.
+The check regenerates the mission, links all 454 reference plans to their source runs and evaluates one plan. Use `--all` to evaluate every plan in the selected study area. For all seven areas, follow the [dataset setup instructions](docs/reproduction.md#where-to-put-the-figshare-files).
 
 | Goal | Entry point |
 |---|---|

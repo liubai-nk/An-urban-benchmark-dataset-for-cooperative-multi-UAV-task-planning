@@ -1,12 +1,25 @@
 """Check the companion dataset before reproducing the reported experiments."""
 
+from argparse import ArgumentParser
 import csv
 import json
 from pathlib import Path
 
 
+def add_dataset_argument(parser: ArgumentParser, *, allow_area: bool = False) -> None:
+    """Use the repository's data directory unless the caller supplies another location."""
+    description = "Dataset root or one extracted study area" if allow_area else "Dataset root"
+    parser.add_argument(
+        "dataset",
+        type=Path,
+        nargs="?",
+        default=Path("data"),
+        help=f"{description} (default: data/)",
+    )
+
+
 def study_recipe(area: Path) -> dict:
-    """Read a published study area and distinguish the two task-duration releases."""
+    """Check the mission parameters used in the benchmark experiments."""
     path = area / "metadata/generation_parameters.json"
     if not path.is_file():
         raise ValueError(f"Missing {path}. Extract {area.name}.zip once into {area.parent}.")
@@ -17,7 +30,7 @@ def study_recipe(area: Path) -> dict:
         raise ValueError(
             f"{area.name} uses {lo}–{hi} minute tasks and seed {seed}. "
             "Reproduction requires the 2–10 minute release with seed 100. "
-            "Extract matching archives into a new directory. Renaming v1 will not convert it."
+            "Use the study-area archives with these generation parameters."
         )
     return recipe
 
@@ -26,7 +39,9 @@ def check_collection(root: Path) -> None:
     """Check all prerequisites before creating any cross-city output files."""
     index = root / "study_areas.csv"
     if not index.is_file():
-        raise ValueError(f"Missing {index}. Set DATASET to the folder containing study_areas.csv.")
+        raise ValueError(
+            f"Missing {index}. Pass the directory containing study_areas.csv as the dataset root."
+        )
     with index.open(encoding="utf-8-sig") as stream:
         areas = list(csv.DictReader(stream))
     if len(areas) != 7 or {a["instance_id"] for a in areas} != {f"B{i:02d}" for i in range(1, 8)}:

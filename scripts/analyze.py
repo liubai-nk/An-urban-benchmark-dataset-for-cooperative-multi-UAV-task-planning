@@ -13,8 +13,7 @@ from scipy.stats import spearmanr
 
 from uav_city_data.baselines.metrics import hypervolume, igd
 from uav_city_data.core import muta_core as mc
-
-from uav_city_data.validation.dataset import check_collection
+from uav_city_data.validation.dataset import add_dataset_argument, check_collection
 
 
 def read_csv(path, **kwargs):
@@ -213,7 +212,7 @@ def layer_shares(area, label, code, front, output, selected, edges):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("dataset", type=Path)
+    add_dataset_argument(parser)
     parser.add_argument("--out", type=Path, default=Path("output/analysis"))
     args = parser.parse_args()
     try:

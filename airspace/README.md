@@ -9,4 +9,4 @@ Run `bash scripts/run_airspace.sh` from the repository root after [staging all s
 
 The 280 directed legs yield 1,960 comparisons. The paired analysis includes only queries for which both planners returned valid routes. The two unsuccessful searches in the reference experiment remain in the raw records.
 
-Each experiment writes tables to its own `results/` directory. Cached graphs and working files go to `output/airspace/`. The [driver](../scripts/run_airspace.sh) lists the build, measurement and verification steps. To inspect the archived results without recompiling, run `python scripts/validate_maps.py "$DATASET"` from the repository root.
+Each experiment writes tables to its own `results/` directory. Cached graphs and working files go to `output/airspace/`. The [driver](../scripts/run_airspace.sh) lists the build, measurement and verification steps. To inspect the archived results without recompiling, run `python scripts/validate_maps.py` from the repository root.

@@ -12,6 +12,7 @@ from shapely.affinity import translate
 
 from uav_city_data.preprocessing.supplement_heights_common import polygonal, supplement
 from uav_city_data.preprocessing.supplement_shenzhen_heights import MATCH_TRANSLATIONS
+from uav_city_data.validation.dataset import add_dataset_argument
 from uav_city_data.visualization.plot_height_footprint_matches import read_external
 
 # The two illustrated OSM features in each row, in panel order (b, c).
@@ -102,14 +103,17 @@ def check(area, label, path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("dataset", type=Path)
+    add_dataset_argument(parser)
     parser.add_argument("--paris", type=Path, help="BD TOPO GeoPackage")
     parser.add_argument("--japan", type=Path, help="PLATEAU building GML folder")
     parser.add_argument("--shenzhen", type=Path, help="CMAB shapefile folder")
     parser.add_argument("--san-francisco", type=Path, help="Building Footprints CSV")
     parser.add_argument("--out", type=Path, default=Path("output/analysis"))
     args = parser.parse_args()
-    with (args.dataset / "study_areas.csv").open(encoding="utf-8-sig") as f:
+    index = args.dataset / "study_areas.csv"
+    if not index.is_file():
+        parser.error(f"Missing {index}. Pass the directory containing study_areas.csv.")
+    with index.open(encoding="utf-8-sig") as f:
         areas = {r["label"]: args.dataset / r["study_area_folder"] for r in csv.DictReader(f)}
     results = []
     for label in EXAMPLES:

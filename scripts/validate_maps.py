@@ -8,12 +8,12 @@ from pathlib import Path
 import networkx as nx
 import numpy as np
 import pandas as pd
-from uav_city_data.core.muta_core import prepare_city_map
-from uav_city_data.baselines.shortest_paths import _boundary_building, _build_obstacles
-from uav_city_data.validation.check_projection_distances import analyze
-from uav_city_data.visualization.plot_corridor_osm_coverage import compare
 
-from uav_city_data.validation.dataset import check_collection
+from uav_city_data.baselines.shortest_paths import _boundary_building, _build_obstacles
+from uav_city_data.core.muta_core import prepare_city_map
+from uav_city_data.validation.check_projection_distances import analyze
+from uav_city_data.validation.dataset import add_dataset_argument, check_collection
+from uav_city_data.visualization.plot_corridor_osm_coverage import compare
 
 
 def read(path):
@@ -145,7 +145,7 @@ def check_costs(base, legs, risk_mean):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("dataset", type=Path)
+    add_dataset_argument(parser)
     parser.add_argument("--out", type=Path, default=Path("output/analysis"))
     args = parser.parse_args()
     try:
