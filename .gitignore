@@ -1,0 +1,26 @@
+/data/
+/output/
+/airspace/*/results/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.cache/
+build/
+dist/
+node_modules/
+.next/
+.vinext/
+.wrangler/
+*.tsbuildinfo
+.DS_Store
+._*
+*.log
+.env*
+.vscode/
+.idea/
+
+# Local copies of the companion dataset
+/Figshare*/
+*.zip

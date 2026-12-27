@@ -1,0 +1,6 @@
+{
+  "moead_aco": {
+    "epsilon": null,
+    "objective_scale": [30000.0, 20000000.0, 60000.0]
+  }
+}

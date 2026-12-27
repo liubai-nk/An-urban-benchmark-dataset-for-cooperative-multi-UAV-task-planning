@@ -1,0 +1,41 @@
+name: Checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: constraints.txt
+      - run: python -m pip install -c constraints.txt -e '.[baselines,plots,validation,geo]'
+      - run: uav-city --help
+      - run: python examples/solve_mission.py
+      - run: python -m unittest discover -s tests
+      - run: bash -n scripts/run_baselines.sh && bash -n scripts/run_airspace.sh
+      - run: c++ -std=c++17 -fsyntax-only airspace/layer_comparison/search.cpp airspace/planner_comparison/solver.cpp
+
+  editor:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/osm_corridor_studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/osm_corridor_studio/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
