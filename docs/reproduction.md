@@ -108,7 +108,7 @@ The scripts export figure data to `output/analysis/` using the measurements in t
 
 | Figure or table | Experiment and output |
 |---|---|
-| Fig. 1 | Workflow overview. The map, instance and planning stages are described below. The illustrative plan is separate from the seven benchmark results. |
+| Fig. 1 | [analyze.py](../scripts/analyze.py) exports the San Francisco (B07) reference front, plan selection details and the four routes in the [right column](#san-francisco-example-in-fig-1). |
 | Fig. 2 | [check_matches.py](../scripts/check_matches.py) repeats footprint matching with the original external sources and exports the eight illustrated pairs to `figure2.csv`. See the optional step below. |
 | Fig. 3 | [OSM Corridor Studio](../apps/osm_corridor_studio/README.md) supports manual annotation. [validate_maps.py](../scripts/validate_maps.py) checks the annotated networks for connectivity and clearance, counts boundary exclusions and writes `figure3.csv`. |
 | Fig. 4 | Directory diagram of the distributed files. No experiment is involved. |
@@ -119,9 +119,25 @@ The scripts export figure data to `output/analysis/` using the measurements in t
 | Fig. 9 | [analyze.py](../scripts/analyze.py) selects the Manhattan plan nearest the normalized componentwise minima. It exports the schedule, task assignments and routes to `figure9.csv`, `figure9_tasks.csv` and `figure9_routes.json`. |
 | Table 5 | [analyze.py](../scripts/analyze.py) recomputes hypervolume (HV) and inverted generalized distance (IGD) for all 420 runs. It reports means and sample standard deviations of both metrics and recorded search time in `table5.csv`. |
 
-The scripts check Fig. 7 and Table 5 against the distributed CSV files. The seven unrounded reference fronts contain 2,824 records. Figures 8 and 9 use those records and Table 5 uses the unrounded reference vectors. For Fig. 7, the code scales the pooled final objective vectors to each instance's observed range. Rounding the normalized values to ten decimal places merges three pairs in B01 and makes three more vectors dominated, one each in B01, B02 and B03. This leaves 2,818 distinct non-dominated vectors for the trade-off analysis. The rounding applies only to comparisons. No reference plan is removed from the data release.
+The scripts check Fig. 7 and Table 5 against the distributed CSV files. The seven unrounded reference fronts contain 2,824 records. Figures 1, 8 and 9 draw on those records and Table 5 uses the unrounded reference vectors. For Fig. 7, the code scales the pooled final objective vectors to each instance's observed range. Rounding the normalized values to ten decimal places merges three pairs in B01 and makes three more vectors dominated, one each in B01, B02 and B03. This leaves 2,818 distinct non-dominated vectors for the trade-off analysis. The rounding applies only to comparisons. No reference plan is removed from the data release.
 
 In Fig. 6, `3D-10m` is the data identifier for Free 3D. The 1 m horizontal clearance applies to open space and endpoint columns. Annotated lower-layer corridors use 0 m. Both routing methods omit clipped boundary buildings.
+
+### San Francisco example in Fig. 1
+
+The right column uses the B07 results from [Figshare v2](https://doi.org/10.6084/m9.figshare.35289340.v2). The lower panel shows all 352 non-dominated objective vectors on the empirical B07 reference front. Each objective is scaled to [0, 1] using its minimum and maximum on that unrounded front. Height and colour both indicate total ground risk.
+
+The upper panel shows four routes from the plan closest to the origin in this scaled space. The script minimizes Euclidean distance and breaks ties by the lowest reference index. It selects zero-based `reference_index` 78 (MOEA/D-ACO, seed 7, `point_index` 21) and evaluates the complete 20-UAV plan before extracting the routes. Green, purple, teal and red identify UAVs 3, 4, 7 and 15, respectively. Their 52 legs include four returns. The aircraft symbols illustrate different stages of the plan.
+
+Running `python scripts/analyze.py` writes three files to `output/analysis/`.
+
+| File | Contents |
+|---|---|
+| `figure1_front.csv` | Raw and scaled objectives, source run identifiers, distance to the ideal point and an `illustrated` flag for the selected plan. |
+| `figure1_selection.json` | Selection rule, objective ranges, selected vector, source identifiers and route counts. |
+| `figure1_routes.json` | Common start point, the four archived `uav_paths` and the corresponding `vertices_xyz_m` in leg order. Each vertex gives local x, local y and elevation in metres. The sampled paths include takeoff, terrain-following flight and landing. |
+
+To trace a point to the released data, use its `reference_index` in `San_Francisco/baseline/reference_plans.jsonl`. Match `algorithm`, `seed` and `point_index` to the same area's `run_fronts.csv`.
 
 ### Optional source check for Fig. 2
 

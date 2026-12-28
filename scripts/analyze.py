@@ -1,4 +1,4 @@
-"""Recompute Table 5 and the numerical results in Figures 7–9 from Figshare."""
+"""Recompute Table 5 and the data for Figures 1 and 7–9 from Figshare."""
 
 import argparse
 from collections import Counter
@@ -11,9 +11,10 @@ import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
 
+from uav_city_data.baselines.io import load_instance
 from uav_city_data.baselines.metrics import hypervolume, igd
 from uav_city_data.core import muta_core as mc
-from uav_city_data.validation.dataset import add_dataset_argument, check_collection
+from uav_city_data.validation.dataset import add_dataset_argument, check_collection, study_recipe
 
 
 def read_csv(path, **kwargs):
@@ -86,6 +87,101 @@ def score_runs(code, base, records, reference):
             row[metric + "_mean"] = group[metric].mean()
             row[metric + "_std"] = group[metric].std(ddof=1)
         yield row
+
+
+def representative(front):
+    """Use the unrounded reference front for Figs. 1 and 9, in reference index order."""
+    span = np.ptp(front, axis=0)
+    if not np.isfinite(front).all() or np.any(span == 0):
+        raise ValueError("Expected finite objectives with nonzero ranges")
+    scaled = (front - front.min(axis=0)) / span
+    distances = np.linalg.norm(scaled, axis=1)
+    return scaled, distances, int(distances.argmin())
+
+
+def figure1_plan(area, front, records, fields):
+    """Link each B07 vector to its source run and retain the illustrated plan."""
+    scaled, distances, chosen = representative(front)
+    source = ["algorithm", "seed", "point_index"]
+    links = []
+    illustrated = None
+    with (area / "baseline/reference_plans.jsonl").open() as stream:
+        for i, line in enumerate(stream):
+            plan = json.loads(line)
+            if i >= len(front) or plan["reference_index"] != i:
+                raise ValueError(f"Unexpected B07 reference index at row {i}")
+            np.testing.assert_allclose(plan["objectives"], front[i], rtol=1e-10, atol=0)
+            links.append(tuple(plan[k] for k in source))
+            if i == chosen:
+                illustrated = plan
+    if len(links) != len(front) or illustrated is None:
+        raise ValueError("Incomplete B07 reference plans")
+    by_run = records.set_index(source, verify_integrity=True)
+    np.testing.assert_array_equal(by_run.loc[links, fields].to_numpy(), front)
+    table = pd.DataFrame(links, columns=source)
+    table.insert(0, "reference_index", table.index)
+    table[["makespan_s", "total_energy_J", "total_ground_risk"]] = front
+    table[["scaled_F1", "scaled_F2", "scaled_F3"]] = scaled
+    table["distance_to_ideal"] = distances
+    table["illustrated"] = (table.index == chosen).astype(int)
+    return table, illustrated
+
+
+def flight_vertices(leg, city):
+    """Local x, y and elevation in metres, with vertical takeoff and landing."""
+    xy = mc._sample_path(np.asarray(leg["path"], dtype=float), city.integration_step, city.terrain)
+    ground = city.terrain.sample(xy)
+    cruise = np.column_stack((xy, ground + city.layer_heights[leg["layer"]]))
+    return np.vstack(([*xy[0], ground[0]], cruise, [*xy[-1], ground[-1]])).tolist()
+
+
+def figure1(area, reference, records, output):
+    """Export the empirical front and the four routes shown in the workflow."""
+    fields = reference["objectives"]
+    if fields != ["F1_makespan", "F2_total_energy", "F3_total_risk"]:
+        raise ValueError("Unexpected B07 objective order")
+    front = np.asarray(reference["front"], dtype=float)
+    table, plan = figure1_plan(area, front, records, fields)
+    index = plan["reference_index"]
+    mission, environment, _ = load_instance(area / study_recipe(area)["instance"])
+    tasks, fleet, start = mc.build_from_dataset_instance(mission)
+    city = mc.prepare_city_map(environment)
+    score = mc.evaluate_solution(plan["solution"], tasks, fleet, city, start)
+    if not score["_feasible"]:
+        raise ValueError(f"Infeasible B07 reference plan {index}")
+    np.testing.assert_allclose([score[f] for f in fields], front[index], rtol=1e-9, atol=0)
+    paths = plan["solution"]["uav_paths"]
+    shown = {str(u): paths[str(u)] for u in (3, 4, 7, 15)}
+    vertices = {}
+    for uav, legs in shown.items():
+        if not legs or legs[0]["Start"] != "Sp" or legs[-1]["End"] != "Sp":
+            raise ValueError(f"Incomplete B07 route for UAV {uav}")
+        vertices[uav] = [flight_vertices(leg, city) for leg in legs]
+
+    origin = {k: plan[k] for k in ("reference_index", "algorithm", "seed", "point_index")}
+    selection = dict(
+        instance="B07",
+        **origin,
+        reference_size=len(front),
+        objectives=fields,
+        selection="Minimum Euclidean distance to the ideal point after min-max scaling "
+        "within the unrounded B07 front. Ties use the lowest reference index.",
+        range_min=front.min(axis=0).tolist(),
+        range_max=front.max(axis=0).tolist(),
+        values=front[index].tolist(),
+        distance_to_ideal=float(table.at[index, "distance_to_ideal"]),
+        shown_uavs=list(map(int, shown)),
+        shown_legs=sum(map(len, shown.values())),
+        returns=sum(leg["End"] == "Sp" for legs in shown.values() for leg in legs),
+    )
+    routes = dict(
+        instance="B07", **origin, Sp=mission["Sp"], uav_paths=shown, vertices_xyz_m=vertices
+    )
+    table.to_csv(output / "figure1_front.csv", index=False)
+    for name, data in (("selection", selection), ("routes", routes)):
+        payload = json.dumps(data, allow_nan=False, indent=2 if name == "selection" else None)
+        (output / f"figure1_{name}.json").write_text(payload + "\n")
+    print(f"B07 index {index}, {len(table)} vectors, {selection['shown_legs']} illustrated legs")
 
 
 def schedule(area, plan, output):
@@ -176,7 +272,7 @@ def layer_shares(area, label, code, front, output, selected, edges):
         set(sorted(range(len(front)), key=lambda i: (front[i, k], front[i, 1], i))[:n])
         for k in range(3)
     ]
-    chosen = np.linalg.norm((front - front.min(0)) / np.ptp(front, axis=0), axis=1).argmin()
+    chosen = representative(front)[2] if code == "B01" else None
     wanted = set.union(*groups)
     names = ["makespan", "energy", "ground_risk"]
     edge_counts = [Counter() for _ in names]
@@ -238,6 +334,8 @@ def main():
             records = read_csv(base / "run_fronts.csv")
             pool = records[reference["objectives"]].to_numpy()
             np.testing.assert_array_equal(pool[front_indices(pool)], front)
+            if a.instance_id == "B07":
+                figure1(area, reference, records, args.out)
             tables["table5"].extend(score_runs(a.instance_id, base, records, reference))
             tables["figure7"].append(tradeoffs(a.instance_id, pool, base))
             tables["figure8"].extend(
