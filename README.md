@@ -75,8 +75,14 @@ python -m unittest discover -s tests
 
 Two integration tests require the San Francisco instance. They run after [staging the data](docs/reproduction.md#run-new-experiments) and are skipped in a code-only checkout.
 
+## License
+
+The [MIT License](LICENSE) covers the original software in this repository, including the Python package, experiment scripts and OSM Corridor Studio. Third-party components retain their own licenses. See the [editor notices](apps/osm_corridor_studio/THIRD_PARTY_NOTICES.md).
+
+The [Figshare dataset](https://doi.org/10.6084/m9.figshare.35289340) has separate terms. The authors' original mission parameters, schedules, experimental results and documentation are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). OpenStreetMap extracts and the derived map databases are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The dataset README and `source_records.csv` identify the sources and terms for individual layers.
+
 ## Citation and data credits
 
 Li, H. (2026). *An urban benchmark dataset for cooperative multi-UAV task planning*. Figshare. [doi:10.6084/m9.figshare.35289340](https://doi.org/10.6084/m9.figshare.35289340). Cite the dataset version used in your experiments.
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The collection's `source_records.csv` lists the upstream datasets and their terms. The synthetic missions and annotated corridors are research examples and do not establish flight permissions.
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The synthetic missions and annotated corridors are research examples and do not establish flight permissions.
