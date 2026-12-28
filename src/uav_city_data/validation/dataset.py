@@ -18,7 +18,7 @@ def add_dataset_argument(parser: ArgumentParser, *, allow_area: bool = False) ->
     )
 
 
-def study_recipe(area: Path) -> dict:
+def study_recipe(area: Path, *, v1: bool = False) -> dict:
     """Check the mission parameters used in the benchmark experiments."""
     path = area / "metadata/generation_parameters.json"
     if not path.is_file():
@@ -26,10 +26,11 @@ def study_recipe(area: Path) -> dict:
     (recipe,) = json.loads(path.read_bytes())["instances"]
     params = recipe["parameters"]
     lo, hi, seed = (params[k] for k in ("duration_min_minutes", "duration_max_minutes", "seed"))
-    if (lo, hi, seed) != (2, 10, 100):
+    end = 30 if v1 else 10
+    if (lo, hi, seed) != (2, end, 100):
         raise ValueError(
             f"{area.name} uses {lo}–{hi} minute tasks and seed {seed}. "
-            "Reproduction requires the 2–10 minute release with seed 100. "
+            f"Reproduction requires the 2–{end} minute release with seed 100. "
             "Use the study-area archives with these generation parameters."
         )
     return recipe

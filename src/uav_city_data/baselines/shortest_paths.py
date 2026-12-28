@@ -428,6 +428,10 @@ def build_graphs(
     )
     # Static turn restrictions are part of graph preparation, not the route cache.
     _ = high.turn_edges
+    environment.spatial.bind_graphs(
+        low, high.obstacles, special_points, position_metadata or {},
+        height_margin_m, exclude_boundary_buildings,
+    )
     return PlanningGraphs(low, high, environment)
 
 

@@ -59,6 +59,39 @@ uav-city baseline --algorithm nsga2 --seed 0 --max-evaluations 100 \
 
 The common starting point and task coordinates use metres in a local system. Resolve the mission's `environment_ref` relative to the mission file. The evaluator minimizes makespan (s), total energy consumption (J) and modeled ground risk, in that order. Every participating UAV returns to the start. Returns contribute to energy and risk. Makespan ends when the last task finishes.
 
+### Evaluate a submitted plan
+
+Use the original environment and mission for the selected study area. The evaluator accepts the same `task_alliances` and `uav_paths` fields as a stored `solution`. To try it with the first Manhattan plan, run the following from the repository root.
+
+```python
+import json
+from pathlib import Path
+from uav_city_data.baselines import load_instance
+from uav_city_data.core.muta_core import (
+    build_from_dataset_instance, evaluate_solution, prepare_city_map,
+)
+
+area = Path("data/New_York_Manhattan")
+mission_path, = (area / "data/processed/muta/benchmark").glob("B01*.json")
+mission, city, _ = load_instance(mission_path)
+tasks, fleet, start = build_from_dataset_instance(mission)
+env = prepare_city_map(city)
+with (area / "baseline/reference_plans.jsonl").open() as stream:
+    solution = json.loads(next(stream))["solution"]
+result = evaluate_solution(solution, tasks, fleet, env, start)
+if not result["_feasible"]:
+    raise ValueError(result["_spatial_error"] or "Invalid input or schedule")
+print(result["F1_makespan"], result["F2_total_energy"], result["F3_total_risk"])
+```
+
+Replace `solution` with the submitted plan. Only compare objectives when `_feasible` is true. Both `_spatial_feasible` and `_schedule_feasible` must pass. A check skipped after an earlier failure has value `None`. A spatial rejection gives the reason in `_spatial_error` and identifies the UAV and zero-based leg index when available. For repeated evaluations, reuse the prepared map and the task dictionary returned by the builder. The dictionary retains the corridor attachments of the start and tasks. Prepare a new map after changing the environment.
+
+Every leg, including a return, must lie within the study bounds. The evaluator tests the complete polyline against the building mask for that layer and checks the vertical path at each endpoint. Contact with a modeled obstacle fails the check. Lower-layer paths must follow connected corridor centerlines in order. A crossing permits a transfer only when the graph connects the corridors. Adding or removing collinear sample points preserves the path. The coordinate tolerance is 0.000001 m. Upper-layer paths can use arbitrary waypoints. The grid, heading limit and discrete turn-radius check are specific to the baseline planner.
+
+For v2, the mask excludes water and potentially clipped boundary buildings. An exterior vertex within 0.02 m of a study boundary triggers exclusion for these seven maps. Building height intervals must overlap the closed band within 2 m of cruise altitude to obstruct horizontal flight. The lower layer uses the footprint itself. The upper layer uses its nominal 1 m polygonal buffer, with 16 line segments per quadrant at rounded corners. These discretized corners can differ slightly from an exact 1 m offset. The evaluator checks modeled spatial feasibility here. It does not test separation between UAVs.
+
+To replay the [earlier 2–30 minute release](https://doi.org/10.6084/m9.figshare.35289340.v1), pass `--v1` to `scripts/check_plans.py` or use `prepare_city_map(city, v1=True)`. The earlier routing rules retain boundary buildings and apply a nominal 1 m buffer to both layers. Use the corresponding release's mission and environment together.
+
 ## Reproduce the published results
 
 For the complete analysis, extract all seven study-area ZIP files and `Cross_city_validation.zip`. These checks use the stored runs. They do not launch new optimization searches.
@@ -86,7 +119,9 @@ The scripts export figure data to `output/analysis/` using the measurements in t
 | Fig. 9 | [analyze.py](../scripts/analyze.py) selects the Manhattan plan nearest the normalized componentwise minima. It exports the schedule, task assignments and routes to `figure9.csv`, `figure9_tasks.csv` and `figure9_routes.json`. |
 | Table 5 | [analyze.py](../scripts/analyze.py) recomputes hypervolume (HV) and inverted generalized distance (IGD) for all 420 runs. It reports means and sample standard deviations of both metrics and recorded search time in `table5.csv`. |
 
-The scripts check Fig. 7 and Table 5 against the distributed CSV files. The rounded comparison in Fig. 7 yields 2,818 points. Figures 8 and 9 use the 2,824 plans on the unrounded reference fronts. In Fig. 6, `3D-10m` is the data identifier for Free 3D. The 1 m horizontal clearance applies to open space and endpoint columns. Annotated lower-layer corridors use 0 m. Both routing methods omit clipped boundary buildings.
+The scripts check Fig. 7 and Table 5 against the distributed CSV files. The seven unrounded reference fronts contain 2,824 records. Figures 8 and 9 use those records and Table 5 uses the unrounded reference vectors. For Fig. 7, the code scales the pooled final objective vectors to each instance's observed range. Rounding the normalized values to ten decimal places merges three pairs in B01 and makes three more vectors dominated, one each in B01, B02 and B03. This leaves 2,818 distinct non-dominated vectors for the trade-off analysis. The rounding applies only to comparisons. No reference plan is removed from the data release.
+
+In Fig. 6, `3D-10m` is the data identifier for Free 3D. The 1 m horizontal clearance applies to open space and endpoint columns. Annotated lower-layer corridors use 0 m. Both routing methods omit clipped boundary buildings.
 
 ### Optional source check for Fig. 2
 

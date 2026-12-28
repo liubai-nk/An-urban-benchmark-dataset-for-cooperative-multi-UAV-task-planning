@@ -41,12 +41,13 @@ python -m zipfile -e data/New_York_Manhattan.zip data/
 python scripts/check_plans.py data/New_York_Manhattan
 ```
 
-The check regenerates the mission, links all 454 reference plans to their source runs and evaluates one plan. Use `--all` to evaluate every plan in the selected study area. For all seven areas, follow the [dataset setup instructions](docs/reproduction.md#where-to-put-the-figshare-files).
+The check regenerates the mission, links all 454 reference plans to their source runs and checks the geometry, schedule and objectives of one plan. Use `--all` to evaluate every plan in the selected study area. For all seven areas, follow the [dataset setup instructions](docs/reproduction.md#where-to-put-the-figshare-files).
 
 | Goal | Entry point |
 |---|---|
 | Run NSGA-II, MOEA/D-ACO or MPMO-ACS on one mission | [Manhattan example](docs/reproduction.md#test-one-instance) |
 | Recompute the figure data and Table 5 from 420 archived runs | [Reproduction commands](docs/reproduction.md#reproduce-the-published-results) |
+| Check an external plan, including return flights | [Evaluate a submitted plan](docs/reproduction.md#evaluate-a-submitted-plan) |
 | Compare another solver with the reference fronts | [Solver interface](src/uav_city_data/baselines/types.py) and [metrics](src/uav_city_data/baselines/metrics.py) |
 | Compare flight layers and planners on the 280 directed legs in Fig. 6 | [Airspace experiments](airspace/) |
 | Run the three task-allocation baselines | [Baseline settings](docs/reproduction.md#baselines) |

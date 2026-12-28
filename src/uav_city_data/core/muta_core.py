@@ -13,6 +13,7 @@ import math
 import numpy as np
 
 from uav_city_data.core.problem_muta import Task, Uav, UavEvaluation
+from uav_city_data.core.spatial import MissionTasks, SpatialChecks
 from uav_city_data.schema import INSTANCE_SCHEMA_VERSION, MODEL_NAME
 
 
@@ -162,15 +163,19 @@ class _Environment:
     layer_heights: dict[str, float]
     wind: np.ndarray
     integration_step: float
+    spatial: SpatialChecks
 
 
-def prepare_city_map(city_map):
+def prepare_city_map(city_map, *, v1=False):
     """Prepare the environmental arrays once for repeated evaluations.
 
+    Use v1=True on a raw map to restore the original release clearance rules.
     Prepare the arrays again if the input environment changes.
     evaluate_solution also accepts a raw environment dictionary.
     """
     if isinstance(city_map, _Environment):
+        if v1 and not city_map.spatial.v1:
+            raise ValueError("Prepare the raw city map with v1=True before evaluation")
         return city_map
     city_map = city_map or {}
     risk = _prepare_risk_grid(city_map)
@@ -187,7 +192,7 @@ def prepare_city_map(city_map):
     step = RISK_INTEGRATION_STEP_M
     if terrain is not None:
         step = min(step, float(terrain.spacing.min()))
-    return _Environment(risk, terrain, heights, wind, step)
+    return _Environment(risk, terrain, heights, wind, step, SpatialChecks(city_map, heights, v1=v1))
 
 
 def _sample_path(points, step, terrain=None):
@@ -383,14 +388,17 @@ def evaluate_solution(solution, tasks, uavs, city_map, sp=None) -> dict:
     The environment may be a dictionary or the result of prepare_city_map.
     Every active UAV returns to Sp. Return time does not extend the makespan.
     Participating UAVs share task energy equally. Accounting is local to this plan.
-    Infeasibility sets _feasible to False. Routing enforces geometric constraints.
+    _feasible requires spatial and scheduling checks, including every return.
+    A skipped check is reported as None. Use objectives only for feasible plans.
     """
     sp_xy = _point(sp, "Sp")
     environment = prepare_city_map(city_map)
     accounting = {uid: UavEvaluation() for uid in uavs}
     finish_times = {}
+    spatial_ok = None
+    spatial_error = None
 
-    def result(feasible):
+    def result(schedule_ok):
         per_uav = {uid: record.to_dict() for uid, record in sorted(accounting.items())}
         return {
             "solution": solution,
@@ -398,15 +406,23 @@ def evaluate_solution(solution, tasks, uavs, city_map, sp=None) -> dict:
             "F2_total_energy": sum(r["total_energy_j"] for r in per_uav.values()),
             "F3_total_risk": sum(r["total_risk"] for r in per_uav.values()),
             "uav_metrics": per_uav,
-            "_feasible": bool(feasible),
+            "_spatial_feasible": spatial_ok,
+            "_spatial_error": spatial_error,
+            "_schedule_feasible": schedule_ok,
+            "_feasible": spatial_ok is True and schedule_ok is True,
         }
 
     try:
         alliances, paths = _prepare_solution(solution)
-    except (KeyError, TypeError, ValueError, OverflowError):
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
         return result(False)
     if set(alliances) != set(tasks) or not set(paths).issubset(uavs):
         return result(False)
+    # Validate full geometry before sampling risk or scoring the assignment.
+    spatial_error = environment.spatial.validate(paths, tasks, sp_xy)
+    spatial_ok = spatial_error is None
+    if not spatial_ok:
+        return result(None)
     available = {uid: 0.0 for uid in uavs}
     positions = {uid: sp_xy for uid in uavs}
     previous = {uid: "Sp" for uid in uavs}
@@ -536,7 +552,7 @@ def build_from_dataset_instance(instance):
         "climb_power_ratio",
         "descent_power_ratio",
     )
-    tasks = {}
+    tasks = MissionTasks(instance)
     for record in instance["tasks"]:
         tid = int(record["Tid"])
         if tid in tasks:

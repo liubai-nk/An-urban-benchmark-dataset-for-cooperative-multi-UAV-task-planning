@@ -32,6 +32,11 @@ class DatasetTests(unittest.TestCase):
             for end, seed in [(30, 100), (10, 123), (10, 100)]:
                 settings = dict(duration_min_minutes=2, duration_max_minutes=end, seed=seed)
                 path.write_text(json.dumps({"instances": [{"parameters": settings}]}))
+                if (end, seed) == (30, 100):
+                    self.assertEqual(study_recipe(area, v1=True)["parameters"], settings)
+                else:
+                    with self.assertRaisesRegex(ValueError, "2–30 minute release"):
+                        study_recipe(area, v1=True)
                 if (end, seed) == (10, 100):
                     self.assertEqual(study_recipe(area)["parameters"], settings)
                 else:

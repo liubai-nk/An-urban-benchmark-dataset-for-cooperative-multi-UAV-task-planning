@@ -52,6 +52,9 @@ class SolutionResult(TypedDict):
     F2_total_energy: float
     F3_total_risk: float
     _feasible: bool
+    _spatial_feasible: bool | None
+    _spatial_error: dict | None
+    _schedule_feasible: bool | None
     uav_metrics: dict[int, UavMetrics]
     objectives: np.ndarray
     total_horizontal_length: float
